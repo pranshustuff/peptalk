@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Button from "../components/ui/Button";
+import NavBar from "../components/ui/NavBar";
 import Link from "next/link";
 
 export default function Home() {
@@ -17,8 +18,10 @@ export default function Home() {
   };
 
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center p-4">
-      <div className="container mx-auto flex flex-col items-center justify-center gap-6 text-center">
+    <div className="flex min-h-screen flex-col">
+    <NavBar />
+    <main className="flex flex-1 flex-col items-center justify-center p-4">
+      <div className="container mx-auto mb-24 flex flex-col items-center justify-center gap-6 text-center">
         <h1 className="text-5xl font-bold tracking-tighter sm:text-6xl md:text-7xl">
           PepTalk
         </h1>
@@ -42,5 +45,6 @@ export default function Home() {
         </div>
       </div>
     </main>
+  </div>
   );
 }
