@@ -17,11 +17,18 @@ export class RoomStore {
 
     if (userId) {
       userID = userId;
-      const client = await clerkClient();
-      const user = await client.users.getUser(userId);
-      userName = user.fullName || user.firstName || user.username || `User ${userId.slice(0, 5)}`;
-      userImage = user.imageUrl;
-      isAuthenticated = true;
+      try {
+        const client = await clerkClient();
+        const user = await client.users.getUser(userId);
+        userName = user.fullName || user.firstName || user.username || `User ${userId.slice(0, 5)}`;
+        userImage = user.imageUrl;
+        isAuthenticated = true;
+      } catch (e) {
+        // If getUser fails, assume it's a guest ID
+        userName = guestName || `Guest ${userId.slice(0, 5)}`;
+        isAuthenticated = false;
+        userImage = undefined;
+      }
     } else {
       userID = randomUUID();
       userName = guestName || "Anonymous";
@@ -73,16 +80,19 @@ export class RoomStore {
   }
 
   async waitlist(roomId: string, userId?:string, guestName?: string){
-    const room = this.rooms.get(roomId)
-    const user : Participant = await this.createParticipant(userId, guestName)
-    if (room) {
-      room.participants = room.participants.filter(p => p.id !== userId);
-      room.waitlist.push(user)
-      return true
-    } else {
-      return false
+    const room = this.rooms.get(roomId);
+    if (!room) return false;
+
+    if (!userId) return false;
+
+    // If user is already in the room or on the waitlist, do nothing.
+    if (room.participants.some(p => p.id === userId) || room.waitlist.some(p => p.id === userId)) {
+      return true;
     }
 
+    const user: Participant = await this.createParticipant(userId, guestName);
+    room.waitlist.push(user);
+    return true;
   }
 
   async leaveRoom(roomId:string, userId:string) {
