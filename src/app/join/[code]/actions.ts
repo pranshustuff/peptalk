@@ -20,7 +20,7 @@ export async function joinWaitlistAction(formData: FormData) {
     return;
   }
 
-  await roomStore.waitlist(roomId, userId, guestName ?? undefined);
+  await roomStore.joinWaitlist(roomId, userId, guestName ?? undefined);
 
   // Redirect back to the join page, which will then show the waiting room UI
   redirect(`/join/${roomId}`);

@@ -39,7 +39,7 @@ export class RoomStore {
       name: userName,
       imageUrl: userImage,
       isAuthenticated: isAuthenticated,
-      isMuted: false,
+      isMuted: true,
     };
 
     return participant;
@@ -79,7 +79,7 @@ export class RoomStore {
     }
   }
 
-  async waitlist(roomId: string, userId?:string, guestName?: string){
+  async joinWaitlist(roomId: string, userId?:string, guestName?: string){
     const room = this.rooms.get(roomId);
     if (!room) return false;
 

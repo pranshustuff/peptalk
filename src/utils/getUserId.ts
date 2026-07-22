@@ -10,6 +10,7 @@ export default async function getCurrentUserId(){
 
   // 2. For guests, get the ID from cookies.
   // The middleware is responsible for setting this cookie if it doesn't exist.
+  // Using `await` here can cause issues with Next.js's static analysis for Server Components.
   const cookieStore = await cookies();
   const guestId = cookieStore.get("userID")?.value;
   return guestId;

@@ -2,9 +2,11 @@ import Image from "next/image";
 import Link from "next/link";
 import { Participant } from "@/types";
 import { roomStore } from "@/lib/rooms";
-import { leaveRoomAction } from "../leaveRoom";
+import { leaveRoomAction } from "../callActions";
 import Button from '@/components/ui/Button'
 import getCurrentUserId from "@/utils/getUserId";
+import WaitlistPanel from "./waitlistPanel";
+import JoinRoomSocket from "@/app/join/[code]/joinRoomSocket";
 
 interface RoomPageProps {
   params: Promise<{
@@ -35,9 +37,11 @@ export default async function Room({ params }: RoomPageProps) {
   }
 
   const isHost = userId === room.hostId;
+  console.log("WaitlistPanel import:", WaitlistPanel);
 
   return (
     <div className="flex h-screen flex-col bg-gray-900 text-white">
+      {userId && <JoinRoomSocket roomId={code} userId={userId} />}
       <div className="flex flex-1 overflow-hidden">
         <main className="flex-1 overflow-y-auto p-4">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
@@ -69,29 +73,7 @@ export default async function Room({ params }: RoomPageProps) {
         </main>
 
         {isHost && (
-          <aside className="w-80 flex-shrink-0 border-l border-gray-700 bg-gray-800 p-4">
-            <h2 className="mb-4 text-xl font-bold">
-              Waitlist ({room.waitlist.length})
-            </h2>
-            <div className="space-y-4">
-              {room.waitlist.length > 0 ? (
-                room.waitlist.map((p: Participant) => (
-                  <div
-                    key={p.id}
-                    className="flex items-center justify-between rounded-lg bg-gray-700 p-3"
-                  >
-                    <p className="font-medium">{p.name}</p>
-                    <div className="flex gap-2">
-                      <Button>Accept</Button>
-                      <Button variant="danger">Decline</Button>
-                    </div>
-                  </div>
-                ))
-              ) : (
-                <p className="text-gray-400">No one is waiting to join.</p>
-              )}
-            </div>
-          </aside>
+          <WaitlistPanel initialWaitlist={room.waitlist} />
         )}
       </div>
 
