@@ -61,9 +61,125 @@ io.on("connection", socket => {
             io.to(roomId).emit(SocketEvents.WAITLIST_UPDATED, room.waitlist);
         }
     );
+
+    socket.on(
+        SocketEvents.TOGGLE_MUTE,
+        async ({
+            roomId,
+            userId,
+        }: {
+            roomId: string;
+            userId: string;
+        }) => {
+            const success = await roomStore.toggleMute(roomId, userId);
+            console.log("Mute Toggle for User:", userId, "in Room:", roomId, "success:", success);
+
+            const room = await roomStore.getRoom(roomId);
+            if (!room) {
+                console.warn("TOGGLE_MUTE: room not found", roomId);
+                return;
+            }
+
+            io.to(roomId).emit(SocketEvents.PARTICIPANTS_UPDATED, room.participants);
+            io.to(roomId).emit(SocketEvents.ROOM_STATE_UPDATED, room);
+        }
+    );
+
+    socket.on(
+        SocketEvents.ADD_PARTICIPANT,
+        async ({
+            roomId,
+            userId,
+        }: {
+            roomId: string;
+            userId: string;
+        }) => {
+            const success = await roomStore.addParticipant(roomId, userId);
+            console.log("ADD_PARTICIPANT", { roomId, userId, success });
+
+            const room = await roomStore.getRoom(roomId);
+            if (!room) {
+                console.warn("ADD_PARTICIPANT: room not found", roomId);
+                return;
+            }
+
+            io.to(roomId).emit(SocketEvents.PARTICIPANTS_UPDATED, room.participants);
+            io.to(roomId).emit(SocketEvents.WAITLIST_UPDATED, room.waitlist);
+            io.to(roomId).emit(SocketEvents.ROOM_STATE_UPDATED, room);
+        }
+    );
+
+    socket.on(
+        SocketEvents.LEAVE_WAITLIST,
+        async ({
+            roomId,
+            userId,
+        }: {
+            roomId: string;
+            userId: string;
+        }) => {
+            const success = await roomStore.leaveWaitlist(roomId, userId);
+            console.log("LEAVE_WAITLIST", { roomId, userId, success });
+
+            const stayedSockets = await io.in(roomId).fetchSockets();
+            for (const connectedSocket of stayedSockets) {
+                if (connectedSocket.data.userId === userId) {
+                    connectedSocket.emit(SocketEvents.DECLINED, { roomId, userId });
+                    connectedSocket.leave(roomId);
+                }
+            }
+
+            const room = await roomStore.getRoom(roomId);
+            if (!room) {
+                console.warn("LEAVE_WAITLIST: room not found", roomId);
+                return;
+            }
+
+            io.to(roomId).emit(SocketEvents.WAITLIST_UPDATED, room.waitlist);
+            io.to(roomId).emit(SocketEvents.ROOM_STATE_UPDATED, room);
+        }
+    );
+
+    socket.on(
+        SocketEvents.LEAVE_ROOM,
+        async (
+            {
+                roomId,
+                userId,
+            }: {
+                roomId: string;
+                userId: string;
+            },
+            callback?: (response: { success: boolean }) => void
+        ) => {
+            const success = await roomStore.leaveRoom(roomId, userId);
+            console.log("LEAVE_ROOM", { roomId, userId, success });
+
+            const kickedSockets = await io.in(roomId).fetchSockets();
+            for (const connectedSocket of kickedSockets) {
+                if (connectedSocket.data.userId === userId) {
+                    connectedSocket.emit(SocketEvents.KICKED, { roomId, userId });
+                    connectedSocket.leave(roomId);
+                }
+            }
+
+            const room = await roomStore.getRoom(roomId);
+            if (!room) {
+                io.to(roomId).emit(SocketEvents.PARTICIPANTS_UPDATED, []);
+                callback?.({ success });
+                return;
+            }
+
+            io.to(roomId).emit(SocketEvents.PARTICIPANTS_UPDATED, room.participants);
+            io.to(roomId).emit(SocketEvents.ROOM_STATE_UPDATED, room);
+            io.to(roomId).emit(SocketEvents.WAITLIST_UPDATED, room.waitlist);
+            callback?.({ success });
+        }
+    );
 });
 
 // The server was created but never started listening for connections.
 httpServer.listen(PORT, () => {
   console.log(`Socket.IO server running on http://localhost:${PORT}`);
 });
+

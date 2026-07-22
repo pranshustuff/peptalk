@@ -15,9 +15,11 @@ export default function JoinRoomSocket({
     if (!socket.connected) {
       socket.connect();
       socket.once("connect", () => {
+        console.log("Socket connected, emitting JOIN_ROOM", { roomId, userId });
         socket.emit(SocketEvents.JOIN_ROOM, { roomId, userId });
       });
     } else {
+      console.log("Socket already connected, emitting JOIN_ROOM", { roomId, userId });
       socket.emit(SocketEvents.JOIN_ROOM, { roomId, userId });
     }
 

@@ -2,8 +2,8 @@ import { clerkMiddleware } from '@clerk/nextjs/server';
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 
-export default clerkMiddleware((auth, request: NextRequest) => {
-  const { userId } = auth();
+export default clerkMiddleware(async (auth, request: NextRequest) => {
+  const { userId } = await auth();
 
   // If user is authenticated or already has a guest userID, do nothing.
   if (userId || request.cookies.has('userID')) {

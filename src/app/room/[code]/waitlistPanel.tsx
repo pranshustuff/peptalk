@@ -5,15 +5,22 @@ import { socket } from "@/lib/socket-client";
 import { SocketEvents } from "@/socket-events";
 import Button from "@/components/ui/Button";
 import { Participant } from "@/types";
+import { addParticipant, leaveWaitlist } from "../callActions";
 
 export default function WaitlistPanel({
   initialWaitlist,
+  roomId,
 }: {
   initialWaitlist: Participant[];
+  roomId: string;
 }) {
   const [waitlist, setWaitlist] = useState(initialWaitlist);
 
   useEffect(() => {
+    if (!socket.connected) {
+      socket.connect();
+    }
+
     socket.on(SocketEvents.WAITLIST_UPDATED, (updatedWaitlist: Participant[]) => {
       console.log("WAITLIST_UPDATED received", updatedWaitlist);
       setWaitlist(updatedWaitlist);
@@ -40,8 +47,15 @@ export default function WaitlistPanel({
               <p>{p.name}</p>
 
               <div className="flex gap-2">
-                <Button>Accept</Button>
-                <Button variant="danger">Decline</Button>
+                <Button onClick={() => addParticipant(roomId, p.id)}>
+                  Accept
+                </Button>
+                <Button
+                  variant="danger"
+                  onClick={() => leaveWaitlist(roomId, p.id)}
+                >
+                  Decline
+                </Button>
               </div>
             </div>
           ))

@@ -151,6 +151,50 @@ export class RoomStore {
     return true;
   }
 
+  async leaveWaitlist(roomId: string, userId: string) {
+    await this.reload();
+
+    const room = this.rooms.get(roomId);
+    if (!room || !userId) return false;
+
+    room.waitlist = room.waitlist.filter((p) => p.id !== userId);
+    await this.persist();
+    return true;
+  }
+
+  async addParticipant(roomId: string, userId: string) {
+    await this.reload();
+
+    const room = this.rooms.get(roomId);
+    if (!room || !userId) return false;
+
+    const alreadyJoined = room.participants.some((p) => p.id === userId);
+    if (alreadyJoined) return false;
+
+    const waitlistIndex = room.waitlist.findIndex((p) => p.id === userId);
+    if (waitlistIndex === -1) return false;
+
+    const participant = room.waitlist.splice(waitlistIndex, 1)[0];
+    room.participants.push(participant);
+
+    await this.persist();
+    return true;
+  }
+
+  async toggleMute(roomId: string, userId: string) {
+    await this.reload();
+    const room = this.rooms.get(roomId);
+    if (!room) return false;
+
+    const participant = room.participants.find((p) => p.id === userId);
+    if (!participant) return false;
+
+    participant.isMuted = !participant.isMuted;
+
+    await this.persist();
+    return true;
+  }
+
   async getRoom(roomId: string) {
     await this.reload();
     return this.rooms.get(roomId);

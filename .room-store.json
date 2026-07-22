@@ -1,1 +1,63 @@
-{}
+{
+  "ahead-day-follow": {
+    "id": "ahead-day-follow",
+    "hostId": "user_3GcDAeidZdyPCLoWfA8oibrYgBV",
+    "participants": [
+      {
+        "id": "user_3GcDAeidZdyPCLoWfA8oibrYgBV",
+        "name": "Pranshu Suman",
+        "imageUrl": "https://img.clerk.com/eyJ0eXBlIjoicHJveHkiLCJzcmMiOiJodHRwczovL2ltYWdlcy5jbGVyay5kZXYvb2F1dGhfZ29vZ2xlL2ltZ18zR2NEQWl3eU5vT21lb1dNbkwxdW02Q1FwbjUifQ",
+        "isAuthenticated": true,
+        "isMuted": true
+      }
+    ],
+    "waitlist": [
+      {
+        "id": "f7b91df6-5a99-4891-998e-79ea43a51119",
+        "name": "Hello",
+        "isAuthenticated": false,
+        "isMuted": true
+      }
+    ]
+  },
+  "experience-board-care": {
+    "id": "experience-board-care",
+    "hostId": "82b4bdbc-3223-42ec-919f-673a32c38416",
+    "participants": [
+      {
+        "id": "82b4bdbc-3223-42ec-919f-673a32c38416",
+        "name": "Hello",
+        "isAuthenticated": false,
+        "isMuted": true
+      }
+    ],
+    "waitlist": []
+  },
+  "dream-human-among": {
+    "id": "dream-human-among",
+    "hostId": "0a52deb4-6ae7-435d-b225-bbb6e66cbc24",
+    "participants": [
+      {
+        "id": "0a52deb4-6ae7-435d-b225-bbb6e66cbc24",
+        "name": "hello",
+        "isAuthenticated": false,
+        "isMuted": true
+      }
+    ],
+    "waitlist": []
+  },
+  "better-answer-form": {
+    "id": "better-answer-form",
+    "hostId": "user_3GcDAeidZdyPCLoWfA8oibrYgBV",
+    "participants": [
+      {
+        "id": "user_3GcDAeidZdyPCLoWfA8oibrYgBV",
+        "name": "Pranshu Suman",
+        "imageUrl": "https://img.clerk.com/eyJ0eXBlIjoicHJveHkiLCJzcmMiOiJodHRwczovL2ltYWdlcy5jbGVyay5kZXYvb2F1dGhfZ29vZ2xlL2ltZ18zR2NEQWl3eU5vT21lb1dNbkwxdW02Q1FwbjUifQ",
+        "isAuthenticated": true,
+        "isMuted": true
+      }
+    ],
+    "waitlist": []
+  }
+}
