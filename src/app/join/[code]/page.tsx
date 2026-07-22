@@ -17,7 +17,7 @@ interface JoinPageProps {
 
 export default async function JoinCodePage({ params }: JoinPageProps) {
   const { code } = await params;
-  const room = roomStore.getRoom(code);
+  const room = await roomStore.getRoom(code);
   const userId = await getCurrentUserId();
   const id = await getCurrentUserId();
   const user = await currentUser()

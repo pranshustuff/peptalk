@@ -18,7 +18,7 @@ export default async function Room({ params }: RoomPageProps) {
   const userId = await getCurrentUserId();
   console.log(roomStore.rooms);
   const { code } = await params;
-  const room = roomStore.getRoom(code);
+  const room = await roomStore.getRoom(code);
 
   if (!room) {
     return (

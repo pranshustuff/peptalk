@@ -14,7 +14,7 @@ export async function joinWaitlistAction(formData: FormData) {
     throw new Error("Room ID or User ID is missing.");
   }
 
-  const room = roomStore.getRoom(roomId);
+  const room = await roomStore.getRoom(roomId);
   if (!room) {
     redirect("/?error=room_not_found");
     return;

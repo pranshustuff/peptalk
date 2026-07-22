@@ -5,7 +5,6 @@ import Button from "@/components/ui/Button";
 import { socket } from "@/lib/socket-client";
 import { SocketEvents } from "@/socket-events";
 import WaitingRoom from "./waiting-room";
-import { roomStore } from "@/lib/rooms";
 
 interface JoinFormProps {
   roomId: string;
@@ -28,16 +27,22 @@ export default function JoinForm({
   function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
 
-    socket.connect();
-
-    socket.emit(SocketEvents.JOIN_WAITLIST, {
+    const payload = {
       roomId,
       userId,
       guestName: displayName ?? guestName,
-    });
+    };
+
+    if (!socket.connected) {
+      socket.connect();
+      socket.once("connect", () => {
+        socket.emit(SocketEvents.JOIN_WAITLIST, payload);
+      });
+    } else {
+      socket.emit(SocketEvents.JOIN_WAITLIST, payload);
+    }
 
     // Optimistically show waiting room
-    console.log(roomStore?.rooms.get(roomId)?.waitlist)
     setWaiting(true);
   }
 

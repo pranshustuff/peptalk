@@ -15,6 +15,7 @@ export default function WaitlistPanel({
 
   useEffect(() => {
     socket.on(SocketEvents.WAITLIST_UPDATED, (updatedWaitlist: Participant[]) => {
+      console.log("WAITLIST_UPDATED received", updatedWaitlist);
       setWaitlist(updatedWaitlist);
     });
 

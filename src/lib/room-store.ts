@@ -2,11 +2,44 @@ import { Room, Participant } from "@/types";
 import random_code from "@/utils/random-str";
 import { clerkClient } from "@clerk/nextjs/server";
 import { randomUUID } from "crypto";
+import fs from "fs/promises";
+import path from "path";
+
+const STORE_FILE = path.join(process.cwd(), ".room-store.json");
+
+type RoomStoreData = Record<string, Room>;
+
+async function loadRooms(): Promise<Map<string, Room>> {
+  try {
+    const file = await fs.readFile(STORE_FILE, "utf8");
+    const data = JSON.parse(file) as RoomStoreData;
+    return new Map(Object.entries(data));
+  } catch (error: any) {
+    if (error?.code === "ENOENT") {
+      return new Map();
+    }
+    throw error;
+  }
+}
+
+async function saveRooms(rooms: Map<string, Room>) {
+  const data: RoomStoreData = Object.fromEntries(rooms.entries());
+  await fs.writeFile(STORE_FILE, JSON.stringify(data, null, 2), "utf8");
+}
 
 export class RoomStore {
   rooms: Map<string, Room>;
-  constructor() {
-    this.rooms = new Map<string, Room>()
+
+  constructor(rooms?: Map<string, Room>) {
+    this.rooms = rooms ?? new Map<string, Room>();
+  }
+
+  async reload() {
+    this.rooms = await loadRooms();
+  }
+
+  async persist() {
+    await saveRooms(this.rooms);
   }
 
   async createParticipant(userId?: string, guestName?: string) {
@@ -24,7 +57,6 @@ export class RoomStore {
         userImage = user.imageUrl;
         isAuthenticated = true;
       } catch (e) {
-        // If getUser fails, assume it's a guest ID
         userName = guestName || `Guest ${userId.slice(0, 5)}`;
         isAuthenticated = false;
         userImage = undefined;
@@ -34,23 +66,26 @@ export class RoomStore {
       userName = guestName || "Anonymous";
       isAuthenticated = false;
     }
+
     const participant: Participant = {
       id: userID,
       name: userName,
       imageUrl: userImage,
-      isAuthenticated: isAuthenticated,
+      isAuthenticated,
       isMuted: true,
     };
 
     return participant;
   }
 
+  async createRoom(userId: string) {
+    await this.reload();
 
-  async createRoom(userId:string) {
     let roomCode = random_code();
     while (this.rooms.has(roomCode)) {
       roomCode = random_code();
     }
+
     const host = await this.createParticipant(userId);
 
     this.rooms.set(roomCode, {
@@ -60,60 +95,64 @@ export class RoomStore {
       waitlist: [],
     });
 
+    await this.persist();
     return roomCode;
   }
 
-  async joinRoom(roomId:string, userId:string, guestName?:string){
+  async joinRoom(roomId: string, userId: string, guestName?: string) {
+    await this.reload();
+
     const room = this.rooms.get(roomId);
-    const user : Participant = await this.createParticipant(userId, guestName)
+    const user: Participant = await this.createParticipant(userId, guestName);
     if (room) {
-      if (room.participants.some(p => p.id === user.id)) {
+      if (room.participants.some((p) => p.id === user.id)) {
         return false;
-      } else if (room.participants.length == 6) {
-        return false
+      } else if (room.participants.length === 6) {
+        return false;
       }
-      room.participants.push(user)
-      return true
-    } else {
-      return false
+      room.participants.push(user);
+      await this.persist();
+      return true;
     }
+    return false;
   }
 
-  async joinWaitlist(roomId: string, userId?:string, guestName?: string){
+  async joinWaitlist(roomId: string, userId?: string, guestName?: string) {
+    await this.reload();
+
     const room = this.rooms.get(roomId);
     if (!room) return false;
-
     if (!userId) return false;
 
-    // If user is already in the room or on the waitlist, do nothing.
-    if (room.participants.some(p => p.id === userId) || room.waitlist.some(p => p.id === userId)) {
+    if (room.participants.some((p) => p.id === userId) || room.waitlist.some((p) => p.id === userId)) {
       return true;
     }
 
     const user: Participant = await this.createParticipant(userId, guestName);
     room.waitlist.push(user);
+    await this.persist();
     return true;
   }
 
-  async leaveRoom(roomId:string, userId:string) {
+  async leaveRoom(roomId: string, userId: string) {
+    await this.reload();
+
     const room = this.rooms.get(roomId);
-    if (room) {
-      room.participants = room.participants.filter(p => p.id !== userId);
-      if (room.participants.length === 0){
-        this.rooms.delete(roomId);
-      } else {
-        if (room.hostId === userId) {
-          room.hostId = room.participants[0].id;
-        }
-      }
-      return true
-    } else {
-      return false
+    if (!room) return false;
+
+    room.participants = room.participants.filter((p) => p.id !== userId);
+    if (room.participants.length === 0) {
+      this.rooms.delete(roomId);
+    } else if (room.hostId === userId) {
+      room.hostId = room.participants[0].id;
     }
+
+    await this.persist();
+    return true;
   }
 
-  getRoom(roomId: string) {
+  async getRoom(roomId: string) {
+    await this.reload();
     return this.rooms.get(roomId);
   }
-  
 }

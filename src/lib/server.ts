@@ -16,11 +16,26 @@ const io = new Server(httpServer, {
 });
 
 io.on("connection", socket => {
-    socket.on(SocketEvents.JOIN_ROOM, (roomId: string, userId:string) =>{
-        socket.data.roomId = roomId
-        socket.data.userId = userId
-        socket.join(roomId)
-    })
+    socket.on(
+        SocketEvents.JOIN_ROOM,
+        (payload: { roomId: string; userId: string } | string, maybeUserId?: string) => {
+            let roomId: string;
+            let userId: string;
+
+            if (typeof payload === "object" && payload !== null && "roomId" in payload) {
+                roomId = payload.roomId;
+                userId = payload.userId;
+            } else {
+                roomId = payload as string;
+                userId = maybeUserId ?? "";
+            }
+
+            socket.data.roomId = roomId;
+            socket.data.userId = userId;
+            socket.join(roomId);
+            console.log("Socket joined room:", roomId, "userId:", userId);
+        }
+    );
 
     socket.on(
         SocketEvents.JOIN_WAITLIST,
@@ -33,16 +48,17 @@ io.on("connection", socket => {
             userId: string;
             guestName?: string;
         }) => {
-            await roomStore.joinWaitlist(roomId, userId, guestName);
+            const success = await roomStore.joinWaitlist(roomId, userId, guestName);
+            console.log("JOIN_WAITLIST received", { roomId, userId, guestName, success });
 
-            const room = roomStore.getRoom(roomId);
+            const room = await roomStore.getRoom(roomId);
+            if (!room) {
+                console.warn("JOIN_WAITLIST: room not found", roomId);
+                return;
+            }
 
-            if (!room) return;
-            console.log("Waitlist Joined")
-            io.to(roomId).emit(
-                SocketEvents.WAITLIST_UPDATED,
-                room.waitlist
-            );
+            console.log("Emitting WAITLIST_UPDATED to room", roomId, "waitlist length", room.waitlist.length);
+            io.to(roomId).emit(SocketEvents.WAITLIST_UPDATED, room.waitlist);
         }
     );
 });

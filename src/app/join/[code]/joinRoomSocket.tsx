@@ -12,9 +12,14 @@ export default function JoinRoomSocket({
   userId: string;
 }) {
   useEffect(() => {
-    socket.connect();
-
-    socket.emit(SocketEvents.JOIN_ROOM, { roomId, userId });
+    if (!socket.connected) {
+      socket.connect();
+      socket.once("connect", () => {
+        socket.emit(SocketEvents.JOIN_ROOM, { roomId, userId });
+      });
+    } else {
+      socket.emit(SocketEvents.JOIN_ROOM, { roomId, userId });
+    }
 
     return () => {
       socket.disconnect();
