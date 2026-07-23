@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { socket } from "@/lib/socket-client";
 import { SocketEvents } from "@/socket-events";
@@ -26,6 +26,11 @@ export default function RoomClient({
 
   const router = useRouter();
 
+  const roomRef = useRef(room);
+  useEffect(() => {
+    roomRef.current = room;
+  }, [room]);
+
   useEffect(() => {
     const setupRtc = async () => {
       await rtc.init();
@@ -39,7 +44,7 @@ export default function RoomClient({
 
       rtc.onSpeaking((speaking) => {
         setSpeakingUsers(() => {
-          const remoteParticipant = room.participants.find(
+          const remoteParticipant = roomRef.current.participants.find(
             (p) => p.id !== currentUserId
           );
 
@@ -179,7 +184,7 @@ export default function RoomClient({
 
       socket.disconnect();
     };
-  }, [roomId, currentUserId, rtc, router, room.participants]);
+  }, [roomId, currentUserId, rtc, router]);
 
   return (
     <div className="flex h-screen flex-col bg-gray-900 text-white">
