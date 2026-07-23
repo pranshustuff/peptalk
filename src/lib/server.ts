@@ -103,6 +103,16 @@ io.on("connection", socket => {
                 return;
             }
 
+            const sockets = await io.in(roomId).fetchSockets();
+
+            const hostSocket = sockets.find(
+                (connectedSocket) => connectedSocket.data.userId === room.hostId
+            );
+
+            hostSocket?.emit(SocketEvents.START_WEBRTC_OFFER, {
+                participantId: userId,
+            });
+
             io.to(roomId).emit(SocketEvents.PARTICIPANTS_UPDATED, room.participants);
             io.to(roomId).emit(SocketEvents.WAITLIST_UPDATED, room.waitlist);
             io.to(roomId).emit(SocketEvents.ROOM_STATE_UPDATED, room);
@@ -176,6 +186,55 @@ io.on("connection", socket => {
             callback?.({ success });
         }
     );
+
+    socket.on(
+        SocketEvents.WEBRTC_OFFER,
+        ({
+            roomId,
+            offer,
+        }: {
+            roomId: string;
+            offer: RTCSessionDescriptionInit;
+        }) => {
+            socket.to(roomId).emit(SocketEvents.WEBRTC_OFFER, {
+                from: socket.data.userId,
+                offer,
+            });
+        }
+    );
+
+    socket.on(
+        SocketEvents.WEBRTC_ANSWER,
+        ({
+            roomId,
+            answer,
+        }: {
+            roomId: string;
+            answer: RTCSessionDescriptionInit;
+        }) => {
+            socket.to(roomId).emit(SocketEvents.WEBRTC_ANSWER, {
+                from: socket.data.userId,
+                answer,
+            });
+        }
+    );
+
+    socket.on(
+        SocketEvents.WEBRTC_ICE_CANDIDATE,
+        ({
+            roomId,
+            candidate,
+        }: {
+            roomId: string;
+            candidate: RTCIceCandidateInit;
+        }) => {
+            socket.to(roomId).emit(SocketEvents.WEBRTC_ICE_CANDIDATE, {
+                from: socket.data.userId,
+                candidate,
+            });
+        }
+    );
+    
 });
 
 // The server was created but never started listening for connections.

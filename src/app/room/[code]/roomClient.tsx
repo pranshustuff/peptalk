@@ -8,6 +8,7 @@ import { Room } from "@/types";
 import CallActions from "../callActions";
 import ParticipantGrid from "./participantGrid";
 import WaitlistPanel from "./waitlistPanel";
+import { WebRTCManager } from "@/lib/webrtc";
 
 export default function RoomClient({
   roomId,
@@ -18,26 +19,65 @@ export default function RoomClient({
   currentUserId: string;
   initialRoom: Room;
 }) {
-  const [room, setRoom] = useState<Room>(initialRoom);
+  const [room, setRoom] = useState(initialRoom);
   const [isHost, setIsHost] = useState(currentUserId === initialRoom.hostId);
+  const [rtc] = useState(() => new WebRTCManager());
+  const [speakingUsers, setSpeakingUsers] = useState<Set<string>>(new Set());
 
   const router = useRouter();
 
   useEffect(() => {
+    const setupRtc = async () => {
+      await rtc.init();
+
+      rtc.onIceCandidate((candidate) => {
+        socket.emit(SocketEvents.WEBRTC_ICE_CANDIDATE, {
+          roomId,
+          candidate,
+        });
+      });
+
+      rtc.onSpeaking((speaking) => {
+        setSpeakingUsers(() => {
+          const remoteParticipant = room.participants.find(
+            (p) => p.id !== currentUserId
+          );
+
+          if (!remoteParticipant) {
+            return new Set();
+          }
+
+          return speaking
+            ? new Set([remoteParticipant.id])
+            : new Set();
+        });
+      });
+    };
+
+    setupRtc().catch(console.error);
+
     if (!socket.connected) {
       socket.connect();
+
       socket.once("connect", () => {
-        console.log("RoomClient: connected, emitting JOIN_ROOM", { roomId, currentUserId });
-        socket.emit(SocketEvents.JOIN_ROOM, { roomId, userId: currentUserId });
+        socket.emit(SocketEvents.JOIN_ROOM, {
+          roomId,
+          userId: currentUserId,
+        });
       });
     } else {
-      console.log("RoomClient: already connected, emitting JOIN_ROOM", { roomId, currentUserId });
-      socket.emit(SocketEvents.JOIN_ROOM, { roomId, userId: currentUserId });
+      socket.emit(SocketEvents.JOIN_ROOM, {
+        roomId,
+        userId: currentUserId,
+      });
     }
 
     const handleRoomUpdated = (updatedRoom: Room) => {
-      console.log("ROOM_STATE_UPDATED received", updatedRoom);
-      if (!updatedRoom.participants.some((participant) => participant.id === currentUserId)) {
+      if (
+        !updatedRoom.participants.some(
+          (participant) => participant.id === currentUserId
+        )
+      ) {
         router.push("/");
         return;
       }
@@ -46,37 +86,100 @@ export default function RoomClient({
       setIsHost(updatedRoom.hostId === currentUserId);
     };
 
-    const handleKicked = () => {
-      router.push("/");
+    const handleParticipantsUpdated = (
+      updatedParticipants: Room["participants"]
+    ) => {
+      setRoom((prev) => ({
+        ...prev,
+        participants: updatedParticipants,
+      }));
+
+      const me = updatedParticipants.find(
+        (p) => p.id === currentUserId
+      );
+
+      if (me) {
+        rtc.toggleMute(me.isMuted);
+      }
     };
 
-    const handleDeclined = () => {
-      router.push("/");
+    const handleWaitlistUpdated = (
+      updatedWaitlist: Room["waitlist"]
+    ) => {
+      setRoom((prev) => ({
+        ...prev,
+        waitlist: updatedWaitlist,
+      }));
     };
 
-    const handleParticipantsUpdated = (updatedParticipants: Room["participants"]) => {
-      setRoom((prevRoom) => ({ ...prevRoom, participants: updatedParticipants }));
+    const handleOffer = async ({
+      offer,
+    }: {
+      from: string;
+      offer: RTCSessionDescriptionInit;
+    }) => {
+      const answer = await rtc.handleOffer(offer);
+
+      socket.emit(SocketEvents.WEBRTC_ANSWER, {
+        roomId,
+        answer,
+      });
     };
 
-    const handleWaitlistUpdated = (updatedWaitlist: Room["waitlist"]) => {
-      setRoom((prevRoom) => ({ ...prevRoom, waitlist: updatedWaitlist }));
+    const handleAnswer = async ({
+      answer,
+    }: {
+      from: string;
+      answer: RTCSessionDescriptionInit;
+    }) => {
+      await rtc.handleAnswer(answer);
+    };
+
+    const handleIceCandidate = async ({
+      candidate,
+    }: {
+      from: string;
+      candidate: RTCIceCandidateInit;
+    }) => {
+      await rtc.handleIceCandidate(candidate);
+    };
+
+    const handleStartOffer = async () => {
+      const offer = await rtc.makeOffer();
+
+      socket.emit(SocketEvents.WEBRTC_OFFER, {
+        roomId,
+        offer,
+      });
     };
 
     socket.on(SocketEvents.ROOM_STATE_UPDATED, handleRoomUpdated);
-    socket.on(SocketEvents.KICKED, handleKicked);
-    socket.on(SocketEvents.DECLINED, handleDeclined);
     socket.on(SocketEvents.PARTICIPANTS_UPDATED, handleParticipantsUpdated);
     socket.on(SocketEvents.WAITLIST_UPDATED, handleWaitlistUpdated);
 
+    socket.on(SocketEvents.KICKED, () => router.push("/"));
+    socket.on(SocketEvents.DECLINED, () => router.push("/"));
+
+    socket.on(SocketEvents.WEBRTC_OFFER, handleOffer);
+    socket.on(SocketEvents.WEBRTC_ANSWER, handleAnswer);
+    socket.on(SocketEvents.WEBRTC_ICE_CANDIDATE, handleIceCandidate);
+    socket.on(SocketEvents.START_WEBRTC_OFFER, handleStartOffer);
+
     return () => {
+      rtc.destroy();
+
       socket.off(SocketEvents.ROOM_STATE_UPDATED, handleRoomUpdated);
-      socket.off(SocketEvents.KICKED, handleKicked);
-      socket.off(SocketEvents.DECLINED, handleDeclined);
       socket.off(SocketEvents.PARTICIPANTS_UPDATED, handleParticipantsUpdated);
       socket.off(SocketEvents.WAITLIST_UPDATED, handleWaitlistUpdated);
+
+      socket.off(SocketEvents.WEBRTC_OFFER, handleOffer);
+      socket.off(SocketEvents.WEBRTC_ANSWER, handleAnswer);
+      socket.off(SocketEvents.WEBRTC_ICE_CANDIDATE, handleIceCandidate);
+      socket.off(SocketEvents.START_WEBRTC_OFFER, handleStartOffer);
+
       socket.disconnect();
     };
-  }, [roomId, currentUserId]);
+  }, [roomId, currentUserId, rtc, router, room.participants]);
 
   return (
     <div className="flex h-screen flex-col bg-gray-900 text-white">
@@ -84,17 +187,26 @@ export default function RoomClient({
         <main className="flex-1 overflow-y-auto">
           <ParticipantGrid
             participants={room.participants}
+            speakingUsers={speakingUsers}
             roomId={roomId}
             currentUserId={currentUserId}
             isHost={isHost}
           />
         </main>
 
-        {isHost && <WaitlistPanel initialWaitlist={room.waitlist} roomId={roomId} />}
+        {isHost && (
+          <WaitlistPanel
+            initialWaitlist={room.waitlist}
+            roomId={roomId}
+          />
+        )}
       </div>
 
       <footer className="flex items-center justify-center gap-4 bg-gray-950 p-4">
-        <CallActions roomId={roomId} userId={currentUserId} />
+        <CallActions
+          roomId={roomId}
+          userId={currentUserId}
+        />
       </footer>
     </div>
   );
